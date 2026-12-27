@@ -71,10 +71,13 @@ function Watcher:_get_linked_files(path, root_path, args)
       end
     end
   end
-  local paths = { lib.files.path.normalize(path) }
+  local norm_path = lib.files.path.normalize(path)
+  local paths = { norm_path }
+  local seen = { [norm_path] = true }
   for uri in pairs(dependency_uris) do
     local p = lib.files.path.normalize(vim.uri_to_fname(uri))
-    if uri ~= path_uri and args.filter_path(p, root_path) then
+    if not seen[p] and args.filter_path(p, root_path) then
+      seen[p] = true
       paths[#paths + 1] = p
     end
   end
