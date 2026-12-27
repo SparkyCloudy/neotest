@@ -11,8 +11,55 @@ describe("files library", function()
       if vim.fn.has("win32") == 1 then
         assert.equal("C:\\foo\\bar", files.path.normalize("c:/foo/bar"))
         assert.equal("D:\\test\\file.lua", files.path.normalize("d:\\test/file.lua"))
+        assert.equal(
+          "C:\\foo\\bar::TestSuite/subtest",
+          files.path.normalize("c:/foo/bar::TestSuite/subtest")
+        )
       else
         assert.equal("/root/test_a", files.path.normalize("/root/test_a"))
+        assert.equal(
+          "/root/test_a::TestSuite/subtest",
+          files.path.normalize("/root/test_a::TestSuite/subtest")
+        )
+      end
+    end)
+
+    it("normalizes paths when parsing directory tree from files", function()
+      if vim.fn.has("win32") == 1 then
+        local result =
+          files.parse_dir_from_files("c:\\root", { "c:/root/dir/test_a", "C:\\root/test_b" })
+        assert.same(result:to_list(), {
+          {
+            id = "C:\\root",
+            name = "root",
+            path = "C:\\root",
+            type = "dir",
+          },
+          {
+            {
+              id = "C:\\root\\dir",
+              name = "dir",
+              path = "C:\\root\\dir",
+              type = "dir",
+            },
+            {
+              {
+                id = "C:\\root\\dir\\test_a",
+                name = "test_a",
+                path = "C:\\root\\dir\\test_a",
+                type = "file",
+              },
+            },
+          },
+          {
+            {
+              id = "C:\\root\\test_b",
+              name = "test_b",
+              path = "C:\\root\\test_b",
+              type = "file",
+            },
+          },
+        })
       end
     end)
   end)

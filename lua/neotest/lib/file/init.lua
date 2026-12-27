@@ -229,12 +229,16 @@ neotest.lib.files.path = {
   sep = neotest.lib.files.sep,
   exists = neotest.lib.files.exists,
   normalize = function(path)
-    if type(path) == "string" and vim.fn.has("win32") == 1 then
-      local drive, rest = path:match("^([a-zA-Z]:)(.*)$")
+    if type(path) == "string" and neotest.lib.files.sep == "\\" then
+      -- Preserve any position ID suffix after `::` (e.g. test names containing `/`)
+      local file_part, suffix = path:match("^(.-)(::.*)$")
+      local target = file_part or path
+      local drive, rest = target:match("^([a-zA-Z]:)(.*)$")
       if drive then
-        path = drive:upper() .. rest
+        target = drive:upper() .. rest
       end
-      path = path:gsub("/", "\\")
+      target = target:gsub("/", "\\")
+      return suffix and (target .. suffix) or target
     end
     return path
   end,
@@ -282,7 +286,7 @@ local function joinpath(parent, child)
 end
 
 local function normalize_absolute_path(path)
-  path = nio.fn.fnamemodify(path, ":p")
+  path = neotest.lib.files.path.normalize(nio.fn.fnamemodify(path, ":p"))
   local sep = neotest.lib.files.sep
   local is_windows_root = sep == "\\" and path:match("^%a:\\$") ~= nil
   if path ~= sep and not is_windows_root and vim.endswith(path, sep) then
@@ -303,6 +307,7 @@ end
 ---@param files string[] List of files to include in directory tree, along with parents
 ---@return neotest.Tree
 function neotest.lib.files.parse_dir_from_files(root, files)
+  root = neotest.lib.files.path.normalize(root)
   local function parse_tree(dirs)
     ---@type neotest.Position
     local parent = table.remove(dirs, 1)
@@ -355,6 +360,7 @@ function neotest.lib.files.parse_dir_from_files(root, files)
   local path_sep = neotest.lib.files.sep
   local all_dir_elems = {}
   for _, file in ipairs(files) do
+    file = neotest.lib.files.path.normalize(file)
     local elems = vim.split(file:sub(#root + 1), path_sep, { trimempty = true })
     local cur_elems = {}
     while #elems > 0 do
@@ -377,7 +383,7 @@ function neotest.lib.files.parse_dir_from_files(root, files)
   ---@param x string
   ---@param y string
   local function path_compare(x, y)
-    local target = string.byte("/")
+    local target = string.byte(path_sep)
     for i = 1, math.min(#x, #y) do
       local xe, ye = x:byte(i), y:byte(i)
       if xe ~= ye then
