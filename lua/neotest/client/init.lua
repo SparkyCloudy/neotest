@@ -188,12 +188,16 @@ end
 function neotest.Client:get_position(position_id, args)
   self:_ensure_started()
   args = args or {}
+  local raw_position_id = position_id
   position_id = lib.files.path.normalize(position_id)
   if position_id and vim.endswith(position_id, lib.files.sep) then
     position_id = string.sub(position_id, 1, #position_id - #lib.files.sep)
   end
   local adapter_id = self:_get_adapter(position_id, args.adapter)
   local positions = self._state:positions(adapter_id, position_id)
+  if not positions and raw_position_id and raw_position_id ~= position_id then
+    positions = self._state:positions(adapter_id, raw_position_id)
+  end
 
   return positions, adapter_id
 end
