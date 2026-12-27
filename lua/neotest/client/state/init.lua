@@ -49,7 +49,40 @@ function NeotestClientState:results(adapter_id)
 end
 
 ---@param tree neotest.Tree
+---@return neotest.Tree
+local function normalize_position_tree(tree)
+  if lib.files.sep ~= "\\" then
+    return tree
+  end
+  local new_nodes = {}
+  for _, node in tree:iter_nodes() do
+    local pos = node:data()
+    local orig_path = pos.path
+    if orig_path then
+      local norm_path = lib.files.path.normalize(orig_path)
+      pos.path = norm_path
+      if pos.id then
+        if pos.type == "dir" or pos.type == "file" then
+          pos.id = lib.files.path.normalize(pos.id)
+        elseif
+          #pos.id >= #orig_path
+          and lib.files.path.normalize(pos.id:sub(1, #orig_path)) == norm_path
+        then
+          pos.id = norm_path .. pos.id:sub(#orig_path + 1)
+        end
+      end
+    end
+    new_nodes[node._key(pos)] = node
+  end
+  for _, node in tree:iter_nodes() do
+    node._nodes = new_nodes
+  end
+  return tree
+end
+
+---@param tree neotest.Tree
 function NeotestClientState:update_positions(adapter_id, tree)
+  tree = normalize_position_tree(tree)
   local root_id = tree:data().id
   logger.debug("New positions at ID", root_id)
   if not self._positions[adapter_id] then

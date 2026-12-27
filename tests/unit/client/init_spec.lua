@@ -13,6 +13,7 @@ describe("neotest client", function()
   local mock_adapter
   local mock_strategy, attached, stopped, exit_future, provided_spec
   local dir = vim.loop.cwd()
+  local normalize_path = lib.files.path.normalize
   local files
   local dirs = { dir }
   ---@return neotest.Tree
@@ -128,17 +129,17 @@ describe("neotest client", function()
   describe("reading positions", function()
     a.it("reads all tests files", function()
       local tree = get_pos(dir)
-      assert.Not.Nil(tree:get_key(dir .. "/test_file_1"))
-      assert.Not.Nil(tree:get_key(dir .. "/test_file_2"))
-      assert.Nil(tree:get_key(dir .. "/test_file_3"))
+      assert.Not.Nil(tree:get_key(normalize_path(dir .. "/test_file_1")))
+      assert.Not.Nil(tree:get_key(normalize_path(dir .. "/test_file_2")))
+      assert.Nil(tree:get_key(normalize_path(dir .. "/test_file_3")))
     end)
 
     a.it("uses projects adapters", function()
       require("neotest").setup_project(dir, { adapters = { mock_adapter } })
       local tree = get_pos(dir)
-      assert.Not.Nil(tree:get_key(dir .. "/test_file_1"))
-      assert.Not.Nil(tree:get_key(dir .. "/test_file_2"))
-      assert.Nil(tree:get_key(dir .. "/test_file_3"))
+      assert.Not.Nil(tree:get_key(normalize_path(dir .. "/test_file_1")))
+      assert.Not.Nil(tree:get_key(normalize_path(dir .. "/test_file_2")))
+      assert.Nil(tree:get_key(normalize_path(dir .. "/test_file_3")))
     end)
 
     a.it("uses project strategy", function()
@@ -162,7 +163,7 @@ describe("neotest client", function()
 
     a.it("updates files when first requested", function()
       local tree = get_pos(dir)
-      local file_tree = tree:get_key(dir .. "/test_file_1")
+      local file_tree = tree:get_key(normalize_path(dir .. "/test_file_1"))
       assert.Not.same(file_tree:children(), {})
     end)
 
@@ -185,7 +186,7 @@ describe("neotest client", function()
 
     describe("when looking for new directory", function()
       a.it("it reads the new directory", function()
-        dirs = { dir, dir .. "/new_dir" }
+        dirs = { dir, normalize_path(dir .. "/new_dir") }
         client:_ensure_started()
         files[#files + 1] = dir .. "/new_dir/test_file_3"
         client:_update_positions(dir .. "/new_dir")
@@ -262,8 +263,8 @@ describe("neotest client", function()
       local parent_stub, update_adapters_stub
       before_each(function()
         -- Use a file path that would belong to a different project/root
-        local test_path = "/completely/different/path/test_file"
-        local parent_dir = "/completely/different/path"
+        local test_path = normalize_path("/completely/different/path/test_file")
+        local parent_dir = normalize_path("/completely/different/path")
 
         parent_stub = stub(lib.files, "parent")
         parent_stub.on_call_with(test_path).returns(parent_dir)
@@ -280,7 +281,7 @@ describe("neotest client", function()
 
       a.it("calls _update_adapters when adapter not found for path", function()
         local test_path = "/completely/different/path/test_file"
-        local parent_dir = "/completely/different/path"
+        local parent_dir = normalize_path("/completely/different/path")
 
         client:_ensure_started()
 
@@ -380,15 +381,15 @@ describe("neotest client", function()
           client:run_tree(tree)
 
           assert.same({
-            [dir .. "/test_file_1"] = true,
-            [dir .. "/test_file_2"] = true,
+            [normalize_path(dir .. "/test_file_1")] = true,
+            [normalize_path(dir .. "/test_file_2")] = true,
           }, positions_run)
         end)
 
         a.it("sets results of directories as results are streamed", function()
           local positions_run = {}
 
-          dirs = { dir, dir .. "/new_dir" }
+          dirs = { dir, normalize_path(dir .. "/new_dir") }
           files[#files + 1] = dir .. "/new_dir/test_file_3"
           client:_ensure_started()
           local child_file = client:get_position(dir .. "/new_dir/test_file_3")
@@ -430,19 +431,19 @@ describe("neotest client", function()
           local results = client:get_results(adapter_id)
 
           assert.same({
-            [dir .. "/new_dir"] = {
+            [normalize_path(dir .. "/new_dir")] = {
               status = "passed",
             },
-            [dir .. "/new_dir/test_file_3"] = {
+            [normalize_path(dir .. "/new_dir/test_file_3")] = {
               status = "passed",
             },
-            [dir .. "/new_dir/test_file_3::namespace"] = {
+            [normalize_path(dir .. "/new_dir/test_file_3") .. "::namespace"] = {
               status = "passed",
             },
-            [dir .. "/new_dir/test_file_3::test_a"] = {
+            [normalize_path(dir .. "/new_dir/test_file_3") .. "::test_a"] = {
               status = "passed",
             },
-            [dir .. "/new_dir/test_file_3::test_b"] = {
+            [normalize_path(dir .. "/new_dir/test_file_3") .. "::test_b"] = {
               status = "passed",
             },
           }, results)
@@ -468,10 +469,10 @@ describe("neotest client", function()
         client:run_tree(tree)
 
         assert.same({
-          [dir .. "/test_file_1::test_a"] = true,
-          [dir .. "/test_file_1::test_b"] = true,
-          [dir .. "/test_file_2::test_a"] = true,
-          [dir .. "/test_file_2::test_b"] = true,
+          [normalize_path(dir .. "/test_file_1") .. "::test_a"] = true,
+          [normalize_path(dir .. "/test_file_1") .. "::test_b"] = true,
+          [normalize_path(dir .. "/test_file_2") .. "::test_a"] = true,
+          [normalize_path(dir .. "/test_file_2") .. "::test_b"] = true,
         }, positons_run)
       end)
 
@@ -492,8 +493,8 @@ describe("neotest client", function()
         client:run_tree(tree)
 
         assert.same({
-          [dir .. "/test_file_1::test_a"] = true,
-          [dir .. "/test_file_1::test_b"] = true,
+          [normalize_path(dir .. "/test_file_1") .. "::test_a"] = true,
+          [normalize_path(dir .. "/test_file_1") .. "::test_b"] = true,
         }, positons_run)
       end)
     end)
@@ -692,7 +693,7 @@ describe("neotest client", function()
         exit_future.set()
         client:run_tree(tree, { strategy = mock_strategy })
         local results = client:get_results(adapter_id)
-        assert.equal(results[dir .. "/dummy_file"].status, "skipped")
+        assert.equal(results[normalize_path(dir .. "/dummy_file")].status, "skipped")
       end)
 
       a.it("fills results for namespaces from child tests", function()
@@ -745,6 +746,43 @@ describe("neotest client", function()
           assert.equal(1, #adapters_after)
         end
       )
+
+      a.it("normalizes stored position keys when an adapter emits forward-slash paths", function()
+        get_pos(dir)
+        local slash_path = dir:gsub("\\", "/") .. "/slash_file"
+        local lower_drive_path = slash_path:gsub("^([A-Z]:)", string.lower)
+        mock_adapter.discover_positions = function()
+          return Tree.from_list({
+            {
+              id = lower_drive_path,
+              type = "file",
+              path = lower_drive_path,
+              name = "slash_file",
+            },
+            {
+              id = lower_drive_path .. "::TestSuite/subtest",
+              type = "test",
+              path = lower_drive_path,
+              name = "TestSuite/subtest",
+              range = { 1, 0, 5, 0 },
+            },
+          }, function(pos)
+            return pos.id
+          end)
+        end
+
+        local adapter_id = client:get_adapters()[1]
+        client:_update_positions(slash_path, { adapter = adapter_id })
+
+        local file_tree = get_pos(slash_path)
+        assert.Not.Nil(file_tree)
+        assert.equal(normalize_path(slash_path), file_tree:data().id)
+        assert.equal(normalize_path(slash_path), file_tree:data().path)
+
+        local test_tree = get_pos(slash_path .. "::TestSuite/subtest")
+        assert.Not.Nil(test_tree)
+        assert.equal(normalize_path(slash_path) .. "::TestSuite/subtest", test_tree:data().id)
+      end)
     end)
   end)
 end)
