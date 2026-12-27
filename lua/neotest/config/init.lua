@@ -466,7 +466,14 @@ function NeotestConfigModule.setup(config)
   )
 
   user_config.projects = setmetatable({}, {
-    __index = function()
+    __index = function(self, key)
+      local norm = require("neotest.lib.file").path.normalize(key)
+      if norm ~= key then
+        local val = rawget(self, norm)
+        if val ~= nil then
+          return val
+        end
+      end
       return user_config
     end,
   })
@@ -483,6 +490,7 @@ end
 function NeotestConfigModule.setup_project(project_root, config)
   local path = vim.fn.fnamemodify(project_root, ":p")
   path = path:sub(1, #path - 1) -- Trailing slash
+  path = require("neotest.lib.file").path.normalize(path)
   user_config.projects[path] = vim.tbl_deep_extend("keep", config, {
     adapters = user_config.adapters,
     discovery = user_config.discovery,
